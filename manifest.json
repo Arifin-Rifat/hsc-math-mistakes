@@ -1,0 +1,19 @@
+{
+  "name": "HSC Math Mistake Tracker",
+  "short_name": "MathMistakes",
+  "description": "AI-powered HSC math mistake log for Higher Math, Physics, Chemistry & ICT",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
