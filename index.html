@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>HSC Math Mistake Tracker</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131926;
+      --surface-2: #1b2334;
+      --surface-3: #242e44;
+      --border: #28334d;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+      font-size: 15px; line-height: 1.5;
+      min-height: 100vh;
+    }
+    button, input, select, textarea { font-family: inherit; font-size: 16px; color: var(--text); }
+    button { cursor: pointer; border: none; background: none; }
+    .hidden { display: none !important; }
+
+    /* Layout */
+    .app-header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(11, 15, 23, 0.92); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; }
+    .header-meta { font-size: 12px; color: var(--muted); }
+
+    .container {
+      max-width: 820px; margin: 0 auto;
+      padding: 14px 14px 96px;
+    }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: rgba(15, 21, 33, 0.97); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 6px 6px max(6px, env(safe-area-inset-bottom));
+    }
+    .nav-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; padding: 8px 4px; border-radius: 10px;
+      color: var(--muted); font-size: 12px; font-weight: 600;
+    }
+    .nav-btn .ico { font-size: 19px; line-height: 1; }
+    .nav-btn.active { color: var(--accent-hover); background: var(--accent-soft); }
+
+    @media (min-width: 780px) {
+      .bottom-nav {
+        position: static; max-width: 820px; margin: 12px auto 0;
+        border: 1px solid var(--border); border-radius: 14px; padding: 6px;
+      }
+      .nav-btn { flex-direction: row; gap: 8px; font-size: 14px; padding: 10px; }
+      .container { padding-bottom: 40px; }
+    }
+
+    /* Cards & Forms */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 15px; font-weight: 700; margin: 0 0 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    label {
+      display: block; font-size: 12px; font-weight: 600;
+      color: var(--muted); margin-bottom: 5px; letter-spacing: 0.2px;
+    }
+    input[type="text"], input[type="email"], input[type="password"], select, textarea {
+      width: 100%; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 12px; outline: none; transition: border-color .15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 120px; line-height: 1.55; }
+    .field { margin-bottom: 12px; }
+    .field-row { display: flex; gap: 8px; align-items: center; }
+    .field-row select { flex: 1; min-width: 0; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 480px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 12px 16px; border-radius: 11px; font-weight: 600; font-size: 15px;
+      min-height: 44px; transition: opacity .15s, background .15s;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-block { width: 100%; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+    .btn-green { background: var(--green); color: #052e16; }
+    .btn-danger { background: var(--red-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
+    .btn-sm { padding: 7px 11px; font-size: 13px; min-height: 36px; border-radius: 9px; }
+    .btn-icon {
+      min-width: 44px; min-height: 44px; padding: 0;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; font-size: 20px; color: var(--accent-hover);
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    /* Pills & Badges */
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11.5px; font-weight: 600; padding: 3px 9px;
+      border-radius: 999px; background: var(--surface-3); color: var(--text);
+      white-space: nowrap;
+    }
+    .pill.accent { background: var(--accent-soft); color: #a5b4fc; }
+    .pill.green { background: var(--green-soft); color: #86efac; }
+    .pill.amber { background: var(--amber-soft); color: #fcd34d; }
+    .pill.red { background: var(--red-soft); color: #fca5a5; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .chip-btn {
+      padding: 6px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .chip-btn.active { background: var(--accent-soft); border-color: var(--accent); color: #c7d2fe; }
+
+    /* Attachments */
+    .attach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 10px; }
+    .attach-item {
+      position: relative; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; overflow: hidden; height: 96px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 6px; text-align: center;
+    }
+    .attach-item img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .attach-item .pdf-label { font-size: 11px; word-break: break-word; color: #cbd5e1; margin-top: 4px; line-height: 1.2; }
+    .attach-item .size-tag {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(0,0,0,0.72); font-size: 10px; padding: 2px 4px; color: #e2e8f0;
+    }
+    .attach-rm {
+      position: absolute; top: 4px; right: 4px; z-index: 2;
+      width: 24px; height: 24px; border-radius: 50%;
+      background: rgba(0,0,0,0.8); color: #fff; font-size: 15px; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Toggle row */
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 8px 0; font-size: 13.5px; color: var(--muted);
+    }
+    .toggle-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
+
+    /* Mistake Cards */
+    .mistake-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; margin-bottom: 12px;
+    }
+    .mistake-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .mistake-title { font-weight: 700; font-size: 15.5px; margin: 0 0 6px; line-height: 1.35; }
+    .star-btn { font-size: 22px; line-height: 1; padding: 2px 4px; color: #475569; }
+    .star-btn.active { color: #fbbf24; }
+    .analysis-box {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; margin-top: 10px;
+      white-space: pre-wrap; word-break: break-word;
+      font-size: 14px; line-height: 1.62; color: #e2e8f0;
+    }
+    .note-box {
+      background: rgba(245,158,11,0.08); border-left: 3px solid var(--amber);
+      border-radius: 6px; padding: 8px 10px; margin-top: 8px;
+      font-size: 13px; color: #fde68a; white-space: pre-wrap;
+    }
+    .mistake-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .file-preview-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .file-preview-img {
+      width: 100%; max-height: 360px; object-fit: contain;
+      background: #070a10; border-radius: 10px; border: 1px solid var(--border); cursor: pointer;
+    }
+    .file-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--surface-2); padding: 8px 10px; border-radius: 9px; font-size: 13px;
+    }
+
+    /* Syllabus */
+    .chapter-card {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; margin-bottom: 10px;
+    }
+    .chapter-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .chapter-name { font-weight: 600; font-size: 14.5px; flex: 1; min-width: 0; }
+    .sub-list { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+    .sub-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--surface); padding: 7px 10px; border-radius: 8px; font-size: 13.5px;
+    }
+
+    /* Storage bar */
+    .progress-track { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); margin: 8px 0; }
+    .progress-fill { height: 100%; background: var(--accent); transition: width .3s; }
+    .progress-fill.warn { background: var(--amber); }
+    .progress-fill.danger { background: var(--red); }
+
+    /* Login */
+    .login-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .login-card {
+      width: 100%; max-width: 400px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 26px 22px;
+    }
+    .login-head { text-align: center; margin-bottom: 22px; }
+    .login-head img { width: 64px; height: 64px; border-radius: 16px; margin-bottom: 10px; }
+    .login-head h1 { margin: 0; font-size: 22px; }
+    .login-head p { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; }
+
+    /* Modal & Lightbox */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal {
+      width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px;
+    }
+    .lightbox-img { max-width: 96vw; max-height: 88vh; border-radius: 10px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 90; max-width: 92vw;
+      background: #1e293b; border: 1px solid var(--accent);
+      color: #fff; padding: 11px 16px; border-radius: 12px;
+      font-size: 13.5px; font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .toast.err { border-color: var(--red); background: #2c1418; color: #fecaca; }
+    .toast.ok { border-color: var(--green); background: #0f291a; color: #bbf7d0; }
+
+    .banner-warn {
+      background: var(--amber-soft); border: 1px solid rgba(245,158,11,0.4);
+      color: #fde68a; border-radius: 10px; padding: 10px 12px;
+      font-size: 13px; margin-bottom: 12px;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .empty-state { text-align: center; padding: 36px 14px; color: var(--muted); }
+    .spinner {
+      width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,0.28);
+      border-top-color: #fff; border-radius: 50%;
+      animation: spin 0.7s linear infinite; display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- LOGIN VIEW -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div class="login-head">
+        <img src="./icon.svg" alt="Logo" />
+        <h1>HSC Math Mistakes</h1>
+        <p>Higher Math · Physics · Chemistry · ICT</p>
+      </div>
+      <div id="configWarning" class="banner-warn hidden">
+        Please edit <b>index.html</b> on GitHub and paste your <b>Supabase URL</b> and <b>Publishable Key</b> first.
+      </div>
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" type="email" autocomplete="email" required placeholder="you@example.com" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Enter password" />
+        </div>
+        <button id="loginBtn" type="submit" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+      <p class="muted" style="text-align:center;margin:14px 0 0;font-size:12px;">
+        Private cloud account · Dark Mode
+      </p>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appView" class="hidden">
+    <header class="app-header">
+      <div class="brand">
+        <img src="./icon.svg" alt="Logo" />
+        <span>HSC Mistakes</span>
+      </div>
+      <div id="headerMeta" class="header-meta">Syncing...</div>
+    </header>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="scan"><span class="ico">📸</span><span>Scan</span></button>
+      <button class="nav-btn" data-tab="library"><span class="ico">📚</span><span>Library</span></button>
+      <button class="nav-btn" data-tab="syllabus"><span class="ico">🗂️</span><span>Syllabus</span></button>
+      <button class="nav-btn" data-tab="settings"><span class="ico">⚙️</span><span>Settings</span></button>
+    </nav>
+
+    <main class="container">
+
+      <!-- ============ SCAN TAB (LANDING PAGE) ============ -->
+      <section id="tab-scan">
+        <div id="missingKeyBanner" class="banner-warn hidden">
+          No Gemini API key saved yet. Tap <b>Settings</b> to add your free key before scanning.
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">1. Select Subject, Chapter &amp; Sub-chapter</h2>
+          <p class="muted" style="margin:-6px 0 12px;">Strictly manual tagging keeps your Library clean.</p>
+
+          <div class="field">
+            <label for="scanSubject">Subject *</label>
+            <select id="scanSubject"></select>
+          </div>
+
+          <div class="field">
+            <label for="scanChapter">Chapter *</label>
+            <div class="field-row">
+              <select id="scanChapter"></select>
+              <button type="button" class="btn-icon" id="quickAddChapterBtn" title="Add new chapter">+</button>
+            </div>
+          </div>
+
+          <div class="field" style="margin-bottom:0;">
+            <label for="scanSubChapter">Sub-chapter</label>
+            <div class="field-row">
+              <select id="scanSubChapter"></select>
+              <button type="button" class="btn-icon" id="quickAddSubBtn" title="Add new sub-chapter">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">
+            <span>2. Attach Question + Your Solution</span>
+            <span id="attachCount" class="pill">0 files</span>
+          </h2>
+
+          <div class="grid-2" style="margin-bottom:10px;">
+            <button type="button" class="btn btn-secondary" id="takePhotoBtn">📷 Take Photo</button>
+            <button type="button" class="btn btn-secondary" id="pickFilesBtn">📎 Photos / PDF</button>
+          </div>
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="filesInput" type="file" accept="image/*,application/pdf" multiple class="hidden" />
+
+          <div id="attachPreview" class="attach-grid"></div>
+
+          <div class="toggle-row" style="margin-top:8px;">
+            <span>Save PDFs in cloud storage (off = save space, text only)</span>
+            <input id="savePdfsToggle" type="checkbox" checked />
+          </div>
+
+          <div class="field" style="margin-top:6px;">
+            <label for="scanHint">Optional note for AI (Bangla or English)</label>
+            <input id="scanHint" type="text" placeholder="e.g. Check Q3(b) only, or compare with textbook photo" />
+          </div>
+
+          <div class="grid-2">
+            <button type="button" id="aiScanBtn" class="btn btn-primary" disabled>✨ Scan Mistakes with AI</button>
+            <button type="button" id="manualDraftBtn" class="btn btn-secondary">✍️ Write Manually</button>
+          </div>
+          <p class="muted" style="margin:8px 0 0;font-size:12px;">
+            Images are auto-compressed to keep you inside 1 GB free for 2 years. Multiple errors in one upload are combined into one entry.
+          </p>
+        </div>
+
+        <!-- DRAFT / EDITABLE PREVIEW CARD -->
+        <div id="draftCard" class="card hidden">
+          <h2 class="card-title">
+            <span>3. Review &amp; Edit Before Saving</span>
+            <button type="button" class="btn btn-sm btn-danger" id="discardDraftBtn">Discard</button>
+          </h2>
+          <div id="draftTagBadges" class="chip-row"></div>
+
+          <div class="field">
+            <label for="draftTitle">Title *</label>
+            <input id="draftTitle" type="text" placeholder="Short summary of the problem" />
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="draftType">Mistake Type</label>
+              <select id="draftType">
+                <option>Concept</option>
+                <option>Calculation</option>
+                <option>Sign</option>
+                <option>Formula</option>
+                <option>Unit</option>
+                <option>Silly</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="draftStatus">Status</label>
+              <select id="draftStatus">
+                <option value="Need Review">Need Review</option>
+                <option value="Mastered">Mastered</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="draftAnalysis">Exact Step-by-Step Mistake Breakdown *</label>
+            <textarea id="draftAnalysis" style="min-height:190px;" placeholder="Error 1: What you wrote vs what it should be..."></textarea>
+          </div>
+
+          <div class="field">
+            <label for="draftNote">Personal Note / Formula to Remember (optional)</label>
+            <textarea id="draftNote" style="min-height:70px;" placeholder="Optional shortcut or reminder"></textarea>
+          </div>
+
+          <div class="toggle-row">
+            <span>★ Bookmark as important / hard</span>
+            <input id="draftBookmark" type="checkbox" />
+          </div>
+
+          <button type="button" id="saveDraftBtn" class="btn btn-green btn-block" style="margin-top:8px;">
+            💾 Save to Cloud
+          </button>
+        </div>
+      </section>
+
+      <!-- ============ LIBRARY TAB (FILTERABLE) ============ -->
+      <section id="tab-library" class="hidden">
+        <div class="card">
+          <h2 class="card-title">
+            <span>Filter Mistakes</span>
+            <button type="button" class="btn btn-sm btn-secondary" id="clearFiltersBtn">Reset</button>
+          </h2>
+
+          <div class="field">
+            <label for="filterSearch">Search</label>
+            <input id="filterSearch" type="text" placeholder="Search title, steps, or notes..." />
+          </div>
+
+          <div class="field">
+            <label for="filterSubject">Subject</label>
+            <select id="filterSubject"></select>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="filterChapter">Chapter</label>
+              <select id="filterChapter"></select>
+            </div>
+            <div class="field">
+              <label for="filterSubChapter">Sub-chapter</label>
+              <select id="filterSubChapter"></select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field" style="margin-bottom:8px;">
+              <label for="filterStatus">Status</label>
+              <select id="filterStatus">
+                <option value="">All Status</option>
+                <option value="Need Review">Need Review</option>
+                <option value="Mastered">Mastered</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:8px;">
+              <label for="filterType">Mistake Type</label>
+              <select id="filterType">
+                <option value="">All Types</option>
+                <option>Concept</option>
+                <option>Calculation</option>
+                <option>Sign</option>
+                <option>Formula</option>
+                <option>Unit</option>
+                <option>Silly</option>
+                <option>Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="chip-row" style="margin-top:4px;margin-bottom:0;align-items:center;justify-content:space-between;">
+            <button type="button" class="chip-btn" id="filterBookmarkBtn">★ Bookmarked Only</button>
+            <span id="libraryCount" class="muted">0 entries</span>
+          </div>
+        </div>
+
+        <div id="libraryList"></div>
+      </section>
+
+      <!-- ============ SYLLABUS TAB (EDITABLE) ============ -->
+      <section id="tab-syllabus" class="hidden">
+        <div class="card">
+          <h2 class="card-title">Manage Chapters &amp; Sub-chapters</h2>
+          <div class="field">
+            <label for="sylSubject">Select Subject</label>
+            <select id="sylSubject"></select>
+          </div>
+          <label for="newChapterName">Add New Chapter</label>
+          <div class="field-row">
+            <input id="newChapterName" type="text" placeholder="e.g. Probability Extra" />
+            <button type="button" class="btn btn-primary btn-sm" id="addChapterBtn" style="min-height:44px;white-space:nowrap;">+ Add</button>
+          </div>
+        </div>
+
+        <div id="syllabusList"></div>
+      </section>
+
+      <!-- ============ SETTINGS TAB ============ -->
+      <section id="tab-settings" class="hidden">
+        <div class="card">
+          <h2 class="card-title">Gemini AI Configuration</h2>
+          <p class="muted" style="margin:-6px 0 12px;">
+            Stored privately inside your Supabase account (protected by login). Never shared in GitHub.
+          </p>
+
+          <div class="field">
+            <label for="geminiKeyInput">Free Gemini API Key</label>
+            <div class="field-row">
+              <input id="geminiKeyInput" type="password" placeholder="AIza..." />
+              <button type="button" class="btn btn-secondary btn-sm" id="toggleKeyVisBtn" style="min-height:44px;">Show</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="geminiModelInput">Gemini Model ID (editable for future updates)</label>
+            <input id="geminiModelInput" type="text" value="gemini-3.8-flash" placeholder="gemini-3.8-flash" />
+            <div class="chip-row" style="margin-top:8px;margin-bottom:0;">
+              <button type="button" class="chip-btn model-preset" data-model="gemini-3.8-flash">gemini-3.8-flash</button>
+              <button type="button" class="chip-btn model-preset" data-model="gemini-4-hydrogen">gemini-4-hydrogen</button>
+              <button type="button" class="chip-btn model-preset" data-model="gemini-3.5-flash-lite">gemini-3.5-flash-lite</button>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top:10px;">
+            <button type="button" id="saveSettingsBtn" class="btn btn-primary">Save AI Settings</button>
+            <button type="button" id="testAiBtn" class="btn btn-secondary">Test Connection</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Cloud Storage (1 GB Free Tier)</h2>
+          <div style="display:flex;justify-content:space-between;font-size:13.5px;">
+            <span id="storageUsedText">0 MB used</span>
+            <span class="muted">of 1,024 MB</span>
+          </div>
+          <div class="progress-track">
+            <div id="storageBar" class="progress-fill" style="width:0%"></div>
+          </div>
+          <p id="storageStats" class="muted" style="margin:6px 0 0;"></p>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Account</h2>
+          <p id="accountEmail" class="muted" style="margin:0 0 12px;"></p>
+          <div class="grid-2">
+            <button type="button" id="refreshAllBtn" class="btn btn-secondary">↻ Sync Cloud Data</button>
+            <button type="button" id="logoutBtn" class="btn btn-danger">Log Out</button>
+          </div>
+          <p class="muted" style="margin:12px 0 0;font-size:12px;">
+            Tip: If you don't open this app for 7 days straight, Supabase pauses free projects. Just log in at supabase.com and tap <b>Restore</b> — nothing is ever lost.
+          </p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- EDIT MISTAKE MODAL -->
+  <div id="editModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2 class="card-title">
+        <span>Edit Mistake Entry</span>
+        <button type="button" class="btn btn-sm btn-secondary" id="closeEditBtn">✕</button>
+      </h2>
+      <div class="field">
+        <label for="editSubject">Subject</label>
+        <select id="editSubject"></select>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="editChapter">Chapter</label>
+          <select id="editChapter"></select>
+        </div>
+        <div class="field">
+          <label for="editSubChapter">Sub-chapter</label>
+          <select id="editSubChapter"></select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="editTitle">Title</label>
+        <input id="editTitle" type="text" />
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="editType">Mistake Type</label>
+          <select id="editType">
+            <option>Concept</option>
+            <option>Calculation</option>
+            <option>Sign</option>
+            <option>Formula</option>
+            <option>Unit</option>
+            <option>Silly</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="editStatus">Status</label>
+          <select id="editStatus">
+            <option value="Need Review">Need Review</option>
+            <option value="Mastered">Mastered</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="editAnalysis">Step-by-Step Mistake Breakdown</label>
+        <textarea id="editAnalysis" style="min-height:190px;"></textarea>
+      </div>
+      <div class="field">
+        <label for="editNote">Personal Note</label>
+        <textarea id="editNote" style="min-height:70px;"></textarea>
+      </div>
+      <div class="toggle-row">
+        <span>★ Bookmark</span>
+        <input id="editBookmark" type="checkbox" />
+      </div>
+      <div class="grid-2" style="margin-top:10px;">
+        <button type="button" id="cancelEditBtn" class="btn btn-secondary">Cancel</button>
+        <button type="button" id="saveEditBtn" class="btn btn-green">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- IMAGE LIGHTBOX -->
+  <div id="lightbox" class="modal-backdrop hidden">
+    <img id="lightboxImg" class="lightbox-img" alt="Mistake attachment" />
+  </div>
+
+  <script>
+    // =========================================================================
+    // PASTE YOUR 2 SUPABASE VALUES BELOW (keep the single quotes!)
+    // =========================================================================
+    const SUPABASE_URL = 'PASTE_YOUR_SUPABASE_URL_HERE';
+    const SUPABASE_KEY = 'PASTE_YOUR_PUBLISHABLE_KEY_HERE';
+    // =========================================================================
+
+    const BUCKET = 'mistake-files';
+    const ONE_GB = 1024 * 1024 * 1024;
+    const DEFAULT_MODEL = 'gemini-3.8-flash';
+
+    const cleanUrl = (u) => (u || '').trim().replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+    const isConfigured =
+      SUPABASE_URL.startsWith('https://') &&
+      !SUPABASE_URL.includes('PASTE_YOUR') &&
+      SUPABASE_KEY.length > 15 &&
+      !SUPABASE_KEY.includes('PASTE_YOUR');
+
+    let sb = null;
+    if (isConfigured && window.supabase) {
+      sb = window.supabase.createClient(cleanUrl(SUPABASE_URL), SUPABASE_KEY.trim());
+    }
+
+    const state = {
+      user: null,
+      subjects: [],
+      chapters: [],
+      subChapters: [],
+      mistakes: [],
+      settings: { gemini_api_key: '', gemini_model: DEFAULT_MODEL },
+      pendingFiles: [], // { name, mime, size, blob, previewUrl, isPdf }
+      filterBookmarkOnly: false,
+      editingId: null,
+      expandedIds: new Set(),
+      filesLoadedIds: new Set(),
+      openSyllabusCh: new Set(),
+      signedUrlCache: {}
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+
+    function fmtBytes(bytes) {
+      if (!bytes || bytes < 1024) return (bytes || 0) + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function fmtDate(iso) {
+      try {
+        return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      } catch { return ''; }
+    }
+
+    let toastTimer = null;
+    function toast(msg, type = '') {
+      const el = $('toast');
+      el.textContent = msg;
+      el.className = 'toast ' + type;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3400);
+    }
+
+    function setBtnBusy(btn, busy, label) {
+      btn.disabled = busy;
+      if (busy) {
+        btn.dataset.orig = btn.innerHTML;
+        btn.innerHTML = `<span class="spinner"></span> ${esc(label || 'Working...')}`;
+      } else if (btn.dataset.orig) {
+        btn.innerHTML = btn.dataset.orig;
+      }
+    }
+
+    // ---- PWA Service Worker ----
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+
+    // ---- Auth & Bootstrap ----
+    async function init() {
+      if (!isConfigured) {
+        $('configWarning').classList.remove('hidden');
+        $('loginBtn').disabled = true;
+        return;
+      }
+      if (!window.supabase) {
+        toast('Could not load Supabase library. Check internet connection.', 'err');
+        return;
+      }
+      const { data: { session } } = await sb.auth.getSession();
+      if (session?.user) {
+        await onSignedIn(session.user);
+      }
+      sb.auth.onAuthStateChange(async (event, session) => {
+        if (event === 'SIGNED_OUT') {
+          state.user = null;
+          $('appView').classList.add('hidden');
+          $('loginView').classList.remove('hidden');
+        }
+      });
+    }
+
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!sb) return;
+      const btn = $('loginBtn');
+      setBtnBusy(btn, true, 'Signing in...');
+      try {
+        const { data, error } = await sb.auth.signInWithPassword({
+          email: $('loginEmail').value.trim(),
+          password: $('loginPassword').value
+        });
+        if (error) throw error;
+        await onSignedIn(data.user);
+      } catch (err) {
+        toast(err.message || 'Login failed', 'err');
+      } finally {
+        setBtnBusy(btn, false);
+      }
+    });
+
+    async function onSignedIn(user) {
+      state.user = user;
+      $('loginView').classList.add('hidden');
+      $('appView').classList.remove('hidden');
+      $('accountEmail').textContent = 'Signed in as: ' + user.email;
+      await loadAllData();
+    }
+
+    async function loadAllData() {
+      $('headerMeta').textContent = 'Syncing...';
+      try {
+        const [subRes, chRes, scRes, misRes, setRes] = await Promise.all([
+          sb.from('subjects').select('*').order('sort_order'),
+          sb.from('chapters').select('*').order('chapter_no').order('name'),
+          sb.from('sub_chapters').select('*').order('name'),
+          sb.from('mistakes').select('*').order('created_at', { ascending: false }),
+          sb.from('user_settings').select('*').eq('user_id', state.user.id).maybeSingle()
+        ]);
+        if (subRes.error) throw subRes.error;
+        if (chRes.error) throw chRes.error;
+        if (scRes.error) throw scRes.error;
+        if (misRes.error) throw misRes.error;
+
+        state.subjects = subRes.data || [];
+        state.chapters = chRes.data || [];
+        state.subChapters = scRes.data || [];
+        state.mistakes = misRes.data || [];
+        if (setRes.data) {
+          state.settings = {
+            gemini_api_key: setRes.data.gemini_api_key || '',
+            gemini_model: setRes.data.gemini_model || DEFAULT_MODEL
+          };
+        }
+        $('headerMeta').textContent = `${state.mistakes.length} saved`;
+        renderAllSelectors();
+        renderSettings();
+        renderLibrary();
+        renderSyllabus();
+        updateScanButtonState();
+      } catch (err) {
+        $('headerMeta').textContent = 'Sync error';
+        toast('Sync failed: ' + err.message, 'err');
+      }
+    }
+
+    // ---- Navigation ----
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        ['scan', 'library', 'syllabus', 'settings'].forEach((t) => {
+          $('tab-' + t).classList.toggle('hidden', t !== tab);
+        });
+        if (tab === 'library') renderLibrary();
+        if (tab === 'syllabus') renderSyllabus();
+        if (tab === 'settings') renderSettings();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    // ---- Selectors & Helpers ----
+    function chaptersFor(subjectId) {
+      return state.chapters.filter((c) => c.subject_id === Number(subjectId));
+    }
+    function subChaptersFor(chapterId) {
+      return state.subChapters.filter((s) => s.chapter_id === chapterId);
+    }
+    function subjectName(id) {
+      return state.subjects.find((s) => s.id === Number(id))?.name || 'Unknown';
+    }
+    function subjectShort(id) {
+      return state.subjects.find((s) => s.id === Number(id))?.short_name || '?';
+    }
+    function chapterName(id) {
+      return state.chapters.find((c) => c.id === id)?.name || 'Unknown';
+    }
+    function subChapterName(id) {
+      if (!id) return '';
+      return state.subChapters.find((s) => s.id === id)?.name || '';
+    }
+
+    function fillSubjectSelect(sel, includeAll, prevVal) {
+      sel.innerHTML = (includeAll ? '<option value="">All Subjects</option>' : '<option value="">-- Select Subject --</option>') +
+        state.subjects.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+      if (prevVal && [...sel.options].some((o) => o.value === String(prevVal))) sel.value = String(prevVal);
+    }
+
+    function fillChapterSelect(sel, subjectId, includeAll, prevVal) {
+      const list = subjectId ? chaptersFor(subjectId) : [];
+      sel.innerHTML = (includeAll ? '<option value="">All Chapters</option>' : '<option value="">-- Select Chapter --</option>') +
+        list.map((c) => `<option value="${c.id}">${c.chapter_no ? c.chapter_no + '. ' : ''}${esc(c.name)}</option>`).join('');
+      if (prevVal && list.some((c) => c.id === prevVal)) sel.value = prevVal;
+    }
+
+    function fillSubSelect(sel, chapterId, includeAll, prevVal) {
+      const list = chapterId ? subChaptersFor(chapterId) : [];
+      sel.innerHTML = (includeAll ? '<option value="">All Sub-chapters</option>' : '<option value="">-- Optional / General --</option>') +
+        list.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+      if (prevVal && list.some((s) => s.id === prevVal)) sel.value = prevVal;
+      else if (!includeAll && list.length) {
+        const gen = list.find((s) => s.name.toLowerCase() === 'general');
+        if (gen) sel.value = gen.id;
+      }
+    }
+
+    function renderAllSelectors() {
+      // Scan tab
+      const sSub = $('scanSubject').value;
+      const sCh = $('scanChapter').value;
+      const sSc = $('scanSubChapter').value;
+      fillSubjectSelect($('scanSubject'), false, sSub);
+      fillChapterSelect($('scanChapter'), $('scanSubject').value, false, sCh);
+      fillSubSelect($('scanSubChapter'), $('scanChapter').value, false, sSc);
+
+      // Filter tab
+      const fSub = $('filterSubject').value;
+      const fCh = $('filterChapter').value;
+      const fSc = $('filterSubChapter').value;
+      fillSubjectSelect($('filterSubject'), true, fSub);
+      fillChapterSelect($('filterChapter'), $('filterSubject').value, true, fCh);
+      fillSubSelect($('filterSubChapter'), $('filterChapter').value, true, fSc);
+
+      // Syllabus tab
+      const sylPrev = $('sylSubject').value || (state.subjects[0]?.id ?? '');
+      fillSubjectSelect($('sylSubject'), false, sylPrev);
+      if (!$('sylSubject').value && state.subjects[0]) $('sylSubject').value = String(state.subjects[0].id);
+    }
+
+    $('scanSubject').addEventListener('change', () => {
+      fillChapterSelect($('scanChapter'), $('scanSubject').value, false, '');
+      fillSubSelect($('scanSubChapter'), '', false, '');
+      updateScanButtonState();
+    });
+    $('scanChapter').addEventListener('change', () => {
+      fillSubSelect($('scanSubChapter'), $('scanChapter').value, false, '');
+      updateScanButtonState();
+    });
+
+    $('filterSubject').addEventListener('change', () => {
+      fillChapterSelect($('filterChapter'), $('filterSubject').value, true, '');
+      fillSubSelect($('filterSubChapter'), '', true, '');
+      renderLibrary();
+    });
+    $('filterChapter').addEventListener('change', () => {
+      fillSubSelect($('filterSubChapter'), $('filterChapter').value, true, '');
+      renderLibrary();
+    });
+    $('filterSubChapter').addEventListener('change', renderLibrary);
+    $('filterStatus').addEventListener('change', renderLibrary);
+    $('filterType').addEventListener('change', renderLibrary);
+    $('filterSearch').addEventListener('input', renderLibrary);
+    $('filterBookmarkBtn').addEventListener('click', () => {
+      state.filterBookmarkOnly = !state.filterBookmarkOnly;
+      $('filterBookmarkBtn').classList.toggle('active', state.filterBookmarkOnly);
+      renderLibrary();
+    });
+    $('clearFiltersBtn').addEventListener('click', () => {
+      $('filterSearch').value = '';
+      $('filterSubject').value = '';
+      fillChapterSelect($('filterChapter'), '', true, '');
+      fillSubSelect($('filterSubChapter'), '', true, '');
+      $('filterStatus').value = '';
+      $('filterType').value = '';
+      state.filterBookmarkOnly = false;
+      $('filterBookmarkBtn').classList.remove('active');
+      renderLibrary();
+    });
+
+    $('sylSubject').addEventListener('change', renderSyllabus);
+
+    function updateScanButtonState() {
+      const tagged = Boolean($('scanSubject').value && $('scanChapter').value);
+      const hasFiles = state.pendingFiles.length > 0;
+      $('aiScanBtn').disabled = !(tagged && hasFiles);
+      $('missingKeyBanner').classList.toggle('hidden', Boolean(state.settings.gemini_api_key));
+    }
+
+    // ---- Quick Add Chapter / Sub-chapter from Scan Tab ----
+    $('quickAddChapterBtn').addEventListener('click', async () => {
+      const subId = Number($('scanSubject').value);
+      if (!subId) return toast('Pick a Subject first.', 'err');
+      const name = prompt('New chapter name:');
+      if (!name || !name.trim()) return;
+      const ch = await createChapter(subId, name.trim());
+      if (ch) {
+        renderAllSelectors();
+        $('scanSubject').value = String(subId);
+        fillChapterSelect($('scanChapter'), subId, false, ch.id);
+        fillSubSelect($('scanSubChapter'), ch.id, false, '');
+        updateScanButtonState();
+      }
+    });
+
+    $('quickAddSubBtn').addEventListener('click', async () => {
+      const chId = $('scanChapter').value;
+      if (!chId) return toast('Pick a Chapter first.', 'err');
+      const name = prompt('New sub-chapter name (e.g. 3.2, Projectile, Ksp):');
+      if (!name || !name.trim()) return;
+      const sc = await createSubChapter(chId, name.trim());
+      if (sc) {
+        renderAllSelectors();
+        fillSubSelect($('scanSubChapter'), chId, false, sc.id);
+      }
+    });
+
+    // ---- File Handling & Auto Image Compression ----
+    $('takePhotoBtn').addEventListener('click', () => $('cameraInput').click());
+    $('pickFilesBtn').addEventListener('click', () => $('filesInput').click());
+    $('cameraInput').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
+    $('filesInput').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
+
+    async function compressImage(file) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const MAX = 1280;
+          let { width, height } = img;
+          if (width > MAX || height > MAX) {
+            const ratio = Math.min(MAX / width, MAX / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width; canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob((blob) => {
+            resolve(blob || file);
+          }, 'image/jpeg', 0.78);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
+      });
+    }
+
+    async function handleFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      for (const file of fileList) {
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        const isImg = file.type.startsWith('image/');
+        if (!isPdf && !isImg) {
+          toast(`Skipped unsupported file: ${file.name}`, 'err');
+          continue;
+        }
+        if (isPdf && file.size > 18 * 1024 * 1024) {
+          toast(`${file.name} is over 18 MB. Please split or compress the PDF first.`, 'err');
+          continue;
+        }
+        let blob = file;
+        let mime = isPdf ? 'application/pdf' : 'image/jpeg';
+        let name = file.name;
+        if (isImg) {
+          blob = await compressImage(file);
+          mime = blob.type || 'image/jpeg';
+          name = name.replace(/\.[^.]+$/, '') + '.jpg';
+        }
+        state.pendingFiles.push({
+          name,
+          mime,
+          size: blob.size,
+          blob,
+          previewUrl: isImg ? URL.createObjectURL(blob) : null,
+          isPdf
+        });
+      }
+      renderPendingFiles();
+      updateScanButtonState();
+    }
+
+    function renderPendingFiles() {
+      const n = state.pendingFiles.length;
+      const total = state.pendingFiles.reduce((a, f) => a + f.size, 0);
+      $('attachCount').textContent = n ? `${n} file${n > 1 ? 's' : ''} · ${fmtBytes(total)}` : '0 files';
+      const box = $('attachPreview');
+      if (!n) { box.innerHTML = ''; return; }
+      box.innerHTML = state.pendingFiles.map((f, i) => `
+        <div class="attach-item">
+          <button type="button" class="attach-rm" data-rm="${i}">×</button>
+          ${f.isPdf
+            ? `<div style="font-size:26px;">📄</div><div class="pdf-label">${esc(f.name.slice(0, 22))}</div>`
+            : `<img src="${f.previewUrl}" alt="preview" />`
+          }
+          <span class="size-tag">${fmtBytes(f.size)}</span>
+        </div>
+      `).join('');
+      box.querySelectorAll('[data-rm]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const idx = Number(b.dataset.rm);
+          const item = state.pendingFiles[idx];
+          if (item?.previewUrl) URL.revokeObjectURL(item.previewUrl);
+          state.pendingFiles.splice(idx, 1);
+          renderPendingFiles();
+          updateScanButtonState();
+        });
+      });
+    }
+
+    function clearPendingFiles() {
+      state.pendingFiles.forEach((f) => { if (f.previewUrl) URL.revokeObjectURL(f.previewUrl); });
+      state.pendingFiles = [];
+      renderPendingFiles();
+      updateScanButtonState();
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || '');
+          resolve(res.split(',')[1] || '');
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    // ---- Gemini AI Scan ----
+    $('aiScanBtn').addEventListener('click', async () => {
+      const apiKey = (state.settings.gemini_api_key || '').trim();
+      const model = (state.settings.gemini_model || DEFAULT_MODEL).trim();
+      if (!apiKey) return toast('Add your free Gemini API key in Settings first!', 'err');
+      if (!$('scanSubject').value || !$('scanChapter').value) return toast('Select Subject & Chapter first.', 'err');
+      if (!state.pendingFiles.length) return toast('Attach at least one photo or PDF.', 'err');
+
+      const totalBytes = state.pendingFiles.reduce((a, f) => a + f.size, 0);
+      if (totalBytes > 19 * 1024 * 1024) {
+        return toast('Total upload is over 19 MB. Remove a large PDF or split pages.', 'err');
+      }
+
+      const btn = $('aiScanBtn');
+      setBtnBusy(btn, true, 'Scanning with AI...');
+      try {
+        const subj = subjectName($('scanSubject').value);
+        const chap = chapterName($('scanChapter').value);
+        const subc = subChapterName($('scanSubChapter').value) || 'General';
+        const hint = $('scanHint').value.trim();
+
+        const systemPrompt = `You are an expert HSC Bangladesh tutor for Higher Math, Physics, Chemistry, and ICT.
+The student uploaded question(s) and their handwritten solution attempt (and possibly a textbook answer).
+Content may contain a MIX of Bangla, English, Banglish, and math/science symbols.
+
+Your job:
+1. Carefully read every line of the question and the student's attempt.
+2. Identify EVERY mistake the student made (calculation, sign, formula, concept, unit, logic, or missing step).
+3. Put ALL mistakes found across these files together into ONE combined, crystal-clear record.
+4. Write in clear English (keep original Bangla question words/phrases in quotes only if helpful).
+5. Use clean readable Unicode math symbols (x², √, π, θ, ∫, ∑, ≠, ≤, ≥, →, Δ, α, β, ±, ×, ÷, °, ⁻¹) instead of raw LaTeX backslashes so it reads easily on a mobile phone.
+
+Return ONLY valid JSON with these exact keys:
+{
+  "title": "Short specific title (max 80 chars) describing the problem/topic",
+  "mistake_type": "One of: Concept | Calculation | Sign | Formula | Unit | Silly | Other",
+  "mistake_analysis": "Clear step-by-step breakdown. Format as:\nError 1 — [short label]\n• What you wrote: ...\n• Why it's wrong: ...\n• Correct step: ...\n\n(Repeat for Error 2, etc. if multiple mistakes exist. Finish with a brief Final Correct Answer line.)\nIf no mistake is found in the student's work, clearly say so and briefly confirm the solution."
+}`;
+
+        const userText = `Subject: ${subj}\nChapter: ${chap}\nSub-chapter: ${subc}` +
+          (hint ? `\nStudent note: ${hint}` : '') +
+          `\nAnalyze all attached files and return the JSON mistake record.`;
+
+        const parts = [{ text: userText }];
+        for (const f of state.pendingFiles) {
+          const b64 = await blobToBase64(f.blob);
+          parts.push({ inline_data: { mime_type: f.mime, data: b64 } });
+        }
+
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: 'user', parts }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
+          }
+        );
+
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data?.error?.message || `Gemini HTTP ${resp.status}`);
+        }
+        const rawText = (data?.candidates?.[0]?.content?.parts || [])
+          .filter((p) => typeof p.text === 'string' && !p.thought)
+          .map((p) => p.text)
+          .join('\n')
+          .trim();
+
+        if (!rawText) throw new Error('AI returned an empty response. Try again.');
+
+        let parsed = null;
+        try {
+          const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+          parsed = JSON.parse(cleaned);
+        } catch {
+          const match = rawText.match(/\{[\s\S]*\}/);
+          if (match) {
+            try { parsed = JSON.parse(match[0]); } catch {}
+          }
+        }
+
+        const allowedTypes = ['Concept', 'Calculation', 'Sign', 'Formula', 'Unit', 'Silly', 'Other'];
+        const title = parsed?.title || `${chap} — Mistake`;
+        const type = allowedTypes.includes(parsed?.mistake_type) ? parsed.mistake_type : 'Concept';
+        const analysis = parsed?.mistake_analysis || rawText;
+
+        openDraft(title, type, analysis);
+        toast('AI scan complete! Review & edit before saving.', 'ok');
+      } catch (err) {
+        toast('AI scan error: ' + err.message, 'err');
+      } finally {
+        setBtnBusy(btn, false);
+        updateScanButtonState();
+      }
+    });
+
+    $('manualDraftBtn').addEventListener('click', () => {
+      if (!$('scanSubject').value || !$('scanChapter').value) {
+        return toast('Select Subject & Chapter first.', 'err');
+      }
+      openDraft('', 'Concept', '');
+    });
+
+    function openDraft(title, type, analysis) {
+      const subId = $('scanSubject').value;
+      const chId = $('scanChapter').value;
+      const scId = $('scanSubChapter').value;
+      $('draftTagBadges').innerHTML =
+        `<span class="pill accent">${esc(subjectShort(subId))}</span>` +
+        `<span class="pill">${esc(chapterName(chId))}</span>` +
+        (scId ? `<span class="pill">${esc(subChapterName(scId))}</span>` : '');
+      $('draftTitle').value = title;
+      $('draftType').value = type;
+      $('draftAnalysis').value = analysis;
+      $('draftNote').value = '';
+      $('draftStatus').value = 'Need Review';
+      $('draftBookmark').checked = false;
+      $('draftCard').classList.remove('hidden');
+      $('draftCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    $('discardDraftBtn').addEventListener('click', () => {
+      $('draftCard').classList.add('hidden');
+    });
+
+    // ---- Save Mistake to Cloud ----
+    $('saveDraftBtn').addEventListener('click', async () => {
+      const subject_id = Number($('scanSubject').value);
+      const chapter_id = $('scanChapter').value;
+      const sub_chapter_id = $('scanSubChapter').value || null;
+      const title = $('draftTitle').value.trim();
+      const mistake_analysis = $('draftAnalysis').value.trim();
+
+      if (!subject_id || !chapter_id) return toast('Subject & Chapter are required.', 'err');
+      if (!title) return toast('Please enter a short Title.', 'err');
+      if (!mistake_analysis) return toast('Mistake breakdown cannot be empty.', 'err');
+
+      const btn = $('saveDraftBtn');
+      setBtnBusy(btn, true, 'Saving to cloud...');
+      try {
+        const recordId = crypto.randomUUID ? crypto.randomUUID() : ('m_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8));
+        const savePdfs = $('savePdfsToggle').checked;
+        const attachments = [];
+        let total_bytes = 0;
+
+        for (let i = 0; i < state.pendingFiles.length; i++) {
+          const f = state.pendingFiles[i];
+          if (f.isPdf && !savePdfs) continue;
+          const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-60);
+          const path = `${state.user.id}/${recordId}/${Date.now()}_${i}_${safeName}`;
+          const { error: upErr } = await sb.storage.from(BUCKET).upload(path, f.blob, {
+            contentType: f.mime,
+            upsert: true
+          });
+          if (upErr) throw upErr;
+          attachments.push({ path, name: f.name, mime: f.mime, size: f.size });
+          total_bytes += f.size;
+        }
+
+        const payload = {
+          id: recordId,
+          user_id: state.user.id,
+          subject_id,
+          chapter_id,
+          sub_chapter_id,
+          title,
+          mistake_analysis,
+          mistake_type: $('draftType').value,
+          personal_note: $('draftNote').value.trim(),
+          status: $('draftStatus').value,
+          is_bookmarked: $('draftBookmark').checked,
+          attachments,
+          total_bytes
+        };
+
+        const { data, error } = await sb.from('mistakes').insert(payload).select().single();
+        if (error) throw error;
+
+        state.mistakes.unshift(data);
+        $('headerMeta').textContent = `${state.mistakes.length} saved`;
+        $('draftCard').classList.add('hidden');
+        $('scanHint').value = '';
+        clearPendingFiles();
+        toast('Saved to cloud!', 'ok');
+      } catch (err) {
+        toast('Save failed: ' + err.message, 'err');
+      } finally {
+        setBtnBusy(btn, false);
+      }
+    });
+
+    // ---- Library (Filterable Tab) ----
+    function renderLibrary() {
+      const q = $('filterSearch').value.trim().toLowerCase();
+      const fSub = $('filterSubject').value;
+      const fCh = $('filterChapter').value;
+      const fSc = $('filterSubChapter').value;
+      const fStatus = $('filterStatus').value;
+      const fType = $('filterType').value;
+
+      const items = state.mistakes.filter((m) => {
+        if (fSub && m.subject_id !== Number(fSub)) return false;
+        if (fCh && m.chapter_id !== fCh) return false;
+        if (fSc && m.sub_chapter_id !== fSc) return false;
+        if (fStatus && m.status !== fStatus) return false;
+        if (fType && m.mistake_type !== fType) return false;
+        if (state.filterBookmarkOnly && !m.is_bookmarked) return false;
+        if (q) {
+          const hay = `${m.title} ${m.mistake_analysis} ${m.personal_note} ${chapterName(m.chapter_id)} ${subChapterName(m.sub_chapter_id)}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      $('libraryCount').textContent = `${items.length} entr${items.length === 1 ? 'y' : 'ies'}`;
+      const list = $('libraryList');
+
+      if (!items.length) {
+        list.innerHTML = `<div class="empty-state">No mistakes match these filters.<br/>Head to <b>Scan</b> to record your first one!</div>`;
+        return;
+      }
+
+      list.innerHTML = items.map((m) => {
+        const isOpen = state.expandedIds.has(m.id);
+        const showFiles = state.filesLoadedIds.has(m.id);
+        const atts = Array.isArray(m.attachments) ? m.attachments : [];
+        const scName = subChapterName(m.sub_chapter_id);
+        return `
+          <div class="mistake-card" data-id="${m.id}">
+            <div class="mistake-head">
+              <div style="flex:1;min-width:0;">
+                <h3 class="mistake-title">${esc(m.title)}</h3>
+                <div class="chip-row">
+                  <span class="pill accent">${esc(subjectShort(m.subject_id))}</span>
+                  <span class="pill">${esc(chapterName(m.chapter_id))}</span>
+                  ${scName ? `<span class="pill">${esc(scName)}</span>` : ''}
+                  <span class="pill">${esc(m.mistake_type)}</span>
+                  <span class="pill ${m.status === 'Mastered' ? 'green' : 'amber'}">${esc(m.status)}</span>
+                </div>
+                <div class="muted" style="font-size:12px;">${fmtDate(m.created_at)}${atts.length ? ` · ${atts.length} file${atts.length > 1 ? 's' : ''} (${fmtBytes(m.total_bytes)})` : ''}</div>
+              </div>
+              <button type="button" class="star-btn ${m.is_bookmarked ? 'active' : ''}" data-act="star" title="Bookmark">${m.is_bookmarked ? '★' : '☆'}</button>
+            </div>
+
+            ${isOpen ? `
+              <div class="analysis-box">${esc(m.mistake_analysis)}</div>
+              ${m.personal_note ? `<div class="note-box">📝 ${esc(m.personal_note)}</div>` : ''}
+              ${showFiles && atts.length ? `<div class="file-preview-list" id="files-${m.id}"><div class="muted">Loading files...</div></div>` : ''}
+            ` : ''}
+
+            <div class="mistake-actions">
+              <button type="button" class="btn btn-sm btn-secondary" data-act="toggle">${isOpen ? 'Hide Steps' : 'View Steps'}</button>
+              ${atts.length ? `<button type="button" class="btn btn-sm btn-secondary" data-act="files">📎 ${showFiles ? 'Hide Files' : `Files (${atts.length})`}</button>` : ''}
+              <button type="button" class="btn btn-sm ${m.status === 'Mastered' ? 'btn-secondary' : 'btn-green'}" data-act="status">${m.status === 'Mastered' ? 'Mark Review' : '✓ Mastered'}</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-act="edit">Edit</button>
+              <button type="button" class="btn btn-sm btn-danger" data-act="del">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('.mistake-card').forEach((card) => {
+        const id = card.dataset.id;
+        const m = state.mistakes.find((x) => x.id === id);
+        if (!m) return;
+
+        card.querySelector('[data-act="toggle"]').addEventListener('click', () => {
+          if (state.expandedIds.has(id)) {
+            state.expandedIds.delete(id);
+            state.filesLoadedIds.delete(id);
+          } else {
+            state.expandedIds.add(id);
+          }
+          renderLibrary();
+        });
+
+        card.querySelector('[data-act="star"]').addEventListener('click', async () => {
+          const next = !m.is_bookmarked;
+          const { error } = await sb.from('mistakes').update({ is_bookmarked: next }).eq('id', id);
+          if (error) return toast(error.message, 'err');
+          m.is_bookmarked = next;
+          renderLibrary();
+        });
+
+        card.querySelector('[data-act="status"]').addEventListener('click', async () => {
+          const next = m.status === 'Mastered' ? 'Need Review' : 'Mastered';
+          const { error } = await sb.from('mistakes').update({ status: next }).eq('id', id);
+          if (error) return toast(error.message, 'err');
+          m.status = next;
+          toast(`Marked as ${next}`, 'ok');
+          renderLibrary();
+        });
+
+        const filesBtn = card.querySelector('[data-act="files"]');
+        if (filesBtn) {
+          filesBtn.addEventListener('click', async () => {
+            if (state.filesLoadedIds.has(id)) {
+              state.filesLoadedIds.delete(id);
+              renderLibrary();
+            } else {
+              state.expandedIds.add(id);
+              state.filesLoadedIds.add(id);
+              renderLibrary();
+              await loadMistakeFiles(m);
+            }
+          });
+        }
+
+        card.querySelector('[data-act="edit"]').addEventListener('click', () => openEditModal(m));
+        card.querySelector('[data-act="del"]').addEventListener('click', () => deleteMistake(m));
+
+        if (state.expandedIds.has(id) && state.filesLoadedIds.has(id) && (m.attachments || []).length) {
+          loadMistakeFiles(m);
+        }
+      });
+    }
+
+    async function getSignedUrl(path) {
+      const cached = state.signedUrlCache[path];
+      if (cached && cached.exp > Date.now()) return cached.url;
+      const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 3600);
+      if (error) throw error;
+      state.signedUrlCache[path] = { url: data.signedUrl, exp: Date.now() + 50 * 60 * 1000 };
+      return data.signedUrl;
+    }
+
+    async function loadMistakeFiles(m) {
+      const box = document.getElementById('files-' + m.id);
+      if (!box) return;
+      const atts = Array.isArray(m.attachments) ? m.attachments : [];
+      try {
+        const html = [];
+        for (let i = 0; i < atts.length; i++) {
+          const a = atts[i];
+          const url = await getSignedUrl(a.path);
+          const isPdf = (a.mime || '').includes('pdf');
+          if (isPdf) {
+            html.push(`
+              <div class="file-row">
+                <a href="${esc(url)}" target="_blank" rel="noopener" style="color:#a5b4fc;text-decoration:none;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📄 ${esc(a.name)} (${fmtBytes(a.size)})</a>
+                <button type="button" class="btn btn-sm btn-danger" data-delfile="${i}">Free space</button>
+              </div>
+            `);
+          } else {
+            html.push(`
+              <div>
+                <img src="${esc(url)}" class="file-preview-img" data-zoom="${esc(url)}" alt="${esc(a.name)}" />
+                <div class="file-row" style="margin-top:4px;">
+                  <span class="muted">${esc(a.name)} · ${fmtBytes(a.size)}</span>
+                  <button type="button" class="btn btn-sm btn-danger" data-delfile="${i}">Free space</button>
+                </div>
+              </div>
+            `);
+          }
+        }
+        box.innerHTML = html.join('');
+        box.querySelectorAll('[data-zoom]').forEach((img) => {
+          img.addEventListener('click', () => {
+            $('lightboxImg').src = img.dataset.zoom;
+            $('lightbox').classList.remove('hidden');
+          });
+        });
+        box.querySelectorAll('[data-delfile]').forEach((btn) => {
+          btn.addEventListener('click', () => removeSingleAttachment(m, Number(btn.dataset.delfile)));
+        });
+      } catch (err) {
+        box.innerHTML = `<div class="muted">Could not load files: ${esc(err.message)}</div>`;
+      }
+    }
+
+    $('lightbox').addEventListener('click', () => $('lightbox').classList.add('hidden'));
+
+    async function removeSingleAttachment(m, idx) {
+      const a = m.attachments[idx];
+      if (!a) return;
+      if (!confirm(`Delete file "${a.name}" to free ${fmtBytes(a.size)}? Your text mistake record will be kept.`)) return;
+      try {
+        await sb.storage.from(BUCKET).remove([a.path]);
+        const nextAtts = m.attachments.filter((_, i) => i !== idx);
+        const nextBytes = nextAtts.reduce((sum, x) => sum + (x.size || 0), 0);
+        const { error } = await sb.from('mistakes').update({ attachments: nextAtts, total_bytes: nextBytes }).eq('id', m.id);
+        if (error) throw error;
+        m.attachments = nextAtts;
+        m.total_bytes = nextBytes;
+        delete state.signedUrlCache[a.path];
+        toast('File deleted. Text entry kept!', 'ok');
+        renderLibrary();
+      } catch (err) {
+        toast('Failed: ' + err.message, 'err');
+      }
+    }
+
+    async function deleteMistake(m) {
+      if (!confirm(`Delete "${m.title}" and all its attached files permanently?`)) return;
+      try {
+        const paths = (m.attachments || []).map((a) => a.path).filter(Boolean);
+        if (paths.length) await sb.storage.from(BUCKET).remove(paths);
+        const { error } = await sb.from('mistakes').delete().eq('id', m.id);
+        if (error) throw error;
+        state.mistakes = state.mistakes.filter((x) => x.id !== m.id);
+        $('headerMeta').textContent = `${state.mistakes.length} saved`;
+        toast('Entry deleted.', 'ok');
+        renderLibrary();
+      } catch (err) {
+        toast('Delete failed: ' + err.message, 'err');
+      }
+    }
+
+    // ---- Edit Modal ----
+    function openEditModal(m) {
+      state.editingId = m.id;
+      fillSubjectSelect($('editSubject'), false, m.subject_id);
+      fillChapterSelect($('editChapter'), m.subject_id, false, m.chapter_id);
+      fillSubSelect($('editSubChapter'), m.chapter_id, false, m.sub_chapter_id || '');
+      $('editTitle').value = m.title;
+      $('editType').value = m.mistake_type;
+      $('editStatus').value = m.status;
+      $('editAnalysis').value = m.mistake_analysis;
+      $('editNote').value = m.personal_note || '';
+      $('editBookmark').checked = Boolean(m.is_bookmarked);
+      $('editModal').classList.remove('hidden');
+    }
+
+    $('editSubject').addEventListener('change', () => {
+      fillChapterSelect($('editChapter'), $('editSubject').value, false, '');
+      fillSubSelect($('editSubChapter'), '', false, '');
+    });
+    $('editChapter').addEventListener('change', () => {
+      fillSubSelect($('editSubChapter'), $('editChapter').value, false, '');
+    });
+    $('closeEditBtn').addEventListener('click', () => $('editModal').classList.add('hidden'));
+    $('cancelEditBtn').addEventListener('click', () => $('editModal').classList.add('hidden'));
+
+    $('saveEditBtn').addEventListener('click', async () => {
+      const id = state.editingId;
+      const m = state.mistakes.find((x) => x.id === id);
+      if (!m) return;
+      const updates = {
+        subject_id: Number($('editSubject').value),
+        chapter_id: $('editChapter').value,
+        sub_chapter_id: $('editSubChapter').value || null,
+        title: $('editTitle').value.trim(),
+        mistake_type: $('editType').value,
+        status: $('editStatus').value,
+        mistake_analysis: $('editAnalysis').value.trim(),
+        personal_note: $('editNote').value.trim(),
+        is_bookmarked: $('editBookmark').checked
+      };
+      if (!updates.subject_id || !updates.chapter_id || !updates.title || !updates.mistake_analysis) {
+        return toast('Subject, Chapter, Title & Analysis are required.', 'err');
+      }
+      const btn = $('saveEditBtn');
+      setBtnBusy(btn, true, 'Saving...');
+      try {
+        const { error } = await sb.from('mistakes').update(updates).eq('id', id);
+        if (error) throw error;
+        Object.assign(m, updates);
+        $('editModal').classList.add('hidden');
+        toast('Changes saved!', 'ok');
+        renderLibrary();
+      } catch (err) {
+        toast('Update failed: ' + err.message, 'err');
+      } finally {
+        setBtnBusy(btn, false);
+      }
+    });
+
+    // ---- Syllabus CRUD ----
+    async function createChapter(subjectId, name) {
+      const existing = chaptersFor(subjectId);
+      const nextNo = existing.reduce((max, c) => Math.max(max, c.chapter_no || 0), 0) + 1;
+      try {
+        const { data, error } = await sb.from('chapters')
+          .insert({ user_id: state.user.id, subject_id: subjectId, chapter_no: nextNo, name })
+          .select().single();
+        if (error) throw error;
+        state.chapters.push(data);
+        // Add default "General" sub-chapter
+        const { data: sc } = await sb.from('sub_chapters')
+          .insert({ user_id: state.user.id, chapter_id: data.id, name: 'General' })
+          .select().single();
+        if (sc) state.subChapters.push(sc);
+        toast('Chapter added!', 'ok');
+        return data;
+      } catch (err) {
+        toast('Could not add chapter: ' + err.message, 'err');
+        return null;
+      }
+    }
+
+    async function createSubChapter(chapterId, name) {
+      try {
+        const { data, error } = await sb.from('sub_chapters')
+          .insert({ user_id: state.user.id, chapter_id: chapterId, name })
+          .select().single();
+        if (error) throw error;
+        state.subChapters.push(data);
+        toast('Sub-chapter added!', 'ok');
+        return data;
+      } catch (err) {
+        toast('Could not add sub-chapter: ' + err.message, 'err');
+        return null;
+      }
+    }
+
+    $('addChapterBtn').addEventListener('click', async () => {
+      const subId = Number($('sylSubject').value);
+      const name = $('newChapterName').value.trim();
+      if (!subId || !name) return toast('Enter a chapter name.', 'err');
+      const ch = await createChapter(subId, name);
+      if (ch) {
+        $('newChapterName').value = '';
+        renderAllSelectors();
+        renderSyllabus();
+      }
+    });
+
+    function renderSyllabus() {
+      const subId = Number($('sylSubject').value);
+      const list = chaptersFor(subId);
+      const box = $('syllabusList');
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state">No chapters yet for this subject. Add one above!</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map((c) => {
+        const subs = subChaptersFor(c.id);
+        const count = state.mistakes.filter((m) => m.chapter_id === c.id).length;
+        const isOpen = state.openSyllabusCh.has(c.id);
+        return `
+          <div class="chapter-card" data-ch="${c.id}">
+            <div class="chapter-head">
+              <div class="chapter-name">
+                ${c.chapter_no ? c.chapter_no + '. ' : ''}${esc(c.name)}
+                <div class="muted" style="font-size:12px;">${subs.length} sub-chapter${subs.length === 1 ? '' : 's'} · ${count} mistake${count === 1 ? '' : 's'}</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-secondary" data-act="toggle">${isOpen ? 'Close' : 'Sub'}</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-act="ren">✎</button>
+              <button type="button" class="btn btn-sm btn-danger" data-act="del">🗑</button>
+            </div>
+            ${isOpen ? `
+              <div class="sub-list">
+                ${subs.map((s) => `
+                  <div class="sub-row" data-sc="${s.id}">
+                    <span style="flex:1;min-width:0;word-break:break-word;">${esc(s.name)}</span>
+                    <button type="button" class="btn btn-sm btn-secondary" data-scact="ren">✎</button>
+                    <button type="button" class="btn btn-sm btn-danger" data-scact="del">×</button>
+                  </div>
+                `).join('')}
+                <div class="field-row" style="margin-top:4px;">
+                  <input type="text" placeholder="New sub-chapter name..." data-newsub="${c.id}" style="padding:8px 10px;" />
+                  <button type="button" class="btn btn-primary btn-sm" data-act="addsub" style="min-height:40px;">+ Add</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      box.querySelectorAll('.chapter-card').forEach((card) => {
+        const chId = card.dataset.ch;
+        const ch = state.chapters.find((x) => x.id === chId);
+        if (!ch) return;
+
+        card.querySelector('[data-act="toggle"]').addEventListener('click', () => {
+          if (state.openSyllabusCh.has(chId)) state.openSyllabusCh.delete(chId);
+          else state.openSyllabusCh.add(chId);
+          renderSyllabus();
+        });
+
+        card.querySelector('[data-act="ren"]').addEventListener('click', async () => {
+          const next = prompt('Rename chapter:', ch.name);
+          if (!next || !next.trim() || next.trim() === ch.name) return;
+          const { error } = await sb.from('chapters').update({ name: next.trim() }).eq('id', chId);
+          if (error) return toast(error.message, 'err');
+          ch.name = next.trim();
+          toast('Chapter renamed!', 'ok');
+          renderAllSelectors();
+          renderSyllabus();
+        });
+
+        card.querySelector('[data-act="del"]').addEventListener('click', async () => {
+          const count = state.mistakes.filter((m) => m.chapter_id === chId).length;
+          const msg = count
+            ? `Delete "${ch.name}"? WARNING: ${count} mistake record${count === 1 ? '' : 's'} in this chapter will ALSO be deleted.`
+            : `Delete chapter "${ch.name}"?`;
+          if (!confirm(msg)) return;
+          try {
+            const doomed = state.mistakes.filter((m) => m.chapter_id === chId);
+            const paths = doomed.flatMap((m) => (m.attachments || []).map((a) => a.path)).filter(Boolean);
+            if (paths.length) await sb.storage.from(BUCKET).remove(paths);
+            const { error } = await sb.from('chapters').delete().eq('id', chId);
+            if (error) throw error;
+            state.chapters = state.chapters.filter((x) => x.id !== chId);
+            state.subChapters = state.subChapters.filter((s) => s.chapter_id !== chId);
+            state.mistakes = state.mistakes.filter((m) => m.chapter_id !== chId);
+            $('headerMeta').textContent = `${state.mistakes.length} saved`;
+            toast('Chapter deleted.', 'ok');
+            renderAllSelectors();
+            renderSyllabus();
+          } catch (err) {
+            toast('Delete failed: ' + err.message, 'err');
+          }
+        });
+
+        const addSubBtn = card.querySelector('[data-act="addsub"]');
+        if (addSubBtn) {
+          addSubBtn.addEventListener('click', async () => {
+            const input = card.querySelector(`[data-newsub="${chId}"]`);
+            const name = input.value.trim();
+            if (!name) return toast('Enter sub-chapter name.', 'err');
+            const sc = await createSubChapter(chId, name);
+            if (sc) {
+              renderAllSelectors();
+              renderSyllabus();
+            }
+          });
+        }
+
+        card.querySelectorAll('.sub-row').forEach((row) => {
+          const scId = row.dataset.sc;
+          const sc = state.subChapters.find((x) => x.id === scId);
+          if (!sc) return;
+
+          row.querySelector('[data-scact="ren"]').addEventListener('click', async () => {
+            const next = prompt('Rename sub-chapter:', sc.name);
+            if (!next || !next.trim() || next.trim() === sc.name) return;
+            const { error } = await sb.from('sub_chapters').update({ name: next.trim() }).eq('id', scId);
+            if (error) return toast(error.message, 'err');
+            sc.name = next.trim();
+            toast('Sub-chapter renamed!', 'ok');
+            renderAllSelectors();
+            renderSyllabus();
+          });
+
+          row.querySelector('[data-scact="del"]').addEventListener('click', async () => {
+            if (!confirm(`Delete sub-chapter "${sc.name}"? (Your mistake records will NOT be deleted.)`)) return;
+            const { error } = await sb.from('sub_chapters').delete().eq('id', scId);
+            if (error) return toast(error.message, 'err');
+            state.subChapters = state.subChapters.filter((x) => x.id !== scId);
+            state.mistakes.forEach((m) => { if (m.sub_chapter_id === scId) m.sub_chapter_id = null; });
+            toast('Sub-chapter deleted.', 'ok');
+            renderAllSelectors();
+            renderSyllabus();
+          });
+        });
+      });
+    }
+
+    // ---- Settings & Storage ----
+    function renderSettings() {
+      $('geminiKeyInput').value = state.settings.gemini_api_key || '';
+      $('geminiModelInput').value = state.settings.gemini_model || DEFAULT_MODEL;
+      document.querySelectorAll('.model-preset').forEach((b) => {
+        b.classList.toggle('active', b.dataset.model === $('geminiModelInput').value.trim());
+      });
+
+      const used = state.mistakes.reduce((sum, m) => sum + (Number(m.total_bytes) || 0), 0);
+      const pct = Math.min(100, (used / ONE_GB) * 100);
+      $('storageUsedText').textContent = `${fmtBytes(used)} used (${pct.toFixed(1)}%)`;
+      const bar = $('storageBar');
+      bar.style.width = Math.max(pct, used > 0 ? 1.5 : 0) + '%';
+      bar.className = 'progress-fill ' + (pct > 85 ? 'danger' : pct > 65 ? 'warn' : '');
+      const fileCount = state.mistakes.reduce((sum, m) => sum + (Array.isArray(m.attachments) ? m.attachments.length : 0), 0);
+      $('storageStats').textContent = `${state.mistakes.length} mistake entries · ${fileCount} stored files`;
+    }
+
+    $('toggleKeyVisBtn').addEventListener('click', () => {
+      const inp = $('geminiKeyInput');
+      const hidden = inp.type === 'password';
+      inp.type = hidden ? 'text' : 'password';
+      $('toggleKeyVisBtn').textContent = hidden ? 'Hide' : 'Show';
+    });
+
+    document.querySelectorAll('.model-preset').forEach((b) => {
+      b.addEventListener('click', () => {
+        $('geminiModelInput').value = b.dataset.model;
+        document.querySelectorAll('.model-preset').forEach((x) => x.classList.toggle('active', x === b));
+      });
+    });
+
+    $('saveSettingsBtn').addEventListener('click', async () => {
+      const key = $('geminiKeyInput').value.trim();
+      const model = $('geminiModelInput').value.trim() || DEFAULT_MODEL;
+      const btn = $('saveSettingsBtn');
+      setBtnBusy(btn, true, 'Saving...');
+      try {
+        const { error } = await sb.from('user_settings').upsert({
+          user_id: state.user.id,
+          gemini_api_key: key,
+          gemini_model: model,
+          updated_at: new Date().toISOString()
+        });
+        if (error) throw error;
+        state.settings = { gemini_api_key: key, gemini_model: model };
+        updateScanButtonState();
+        toast('AI settings saved to cloud!', 'ok');
+      } catch (err) {
+        toast('Save failed: ' + err.message, 'err');
+      } finally {
+        setBtnBusy(btn, false);
+      }
+    });
+
+    $('testAiBtn').addEventListener('click', async () => {
+      const key = $('geminiKeyInput').value.trim() || state.settings.gemini_api_key;
+      const model = $('geminiModelInput').value.trim() || DEFAULT_MODEL;
+      if (!key) return toast('Enter your Gemini API key first.', 'err');
+      const btn = $('testAiBtn');
+      setBtnBusy(btn, true, 'Testing...');
+      try {
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+            body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with just OK' }] }] })
+          }
+        );
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data?.error?.message || `HTTP ${resp.status}`);
+        toast(`Connected! ${model} is ready.`, 'ok');
+      } catch (err) {
+        toast('Connection failed: ' + err.message, 'err');
+      } finally {
+        setBtnBusy(btn, false);
+      }
+    });
+
+    $('refreshAllBtn').addEventListener('click', loadAllData);
+    $('logoutBtn').addEventListener('click', async () => {
+      if (!confirm('Log out?')) return;
+      await sb.auth.signOut();
+    });
+
+    init();
+  </script>
+</body>
+</html>
