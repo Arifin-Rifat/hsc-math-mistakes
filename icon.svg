@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="40" fill="#0b0f17"/>
+  <rect x="14" y="14" width="164" height="164" rx="30" fill="#182138" stroke="#6366f1" stroke-width="6"/>
+  <text x="96" y="116" text-anchor="middle" font-family="system-ui,sans-serif" font-size="92" font-weight="800" fill="#818cf8">∑</text>
+  <circle cx="144" cy="48" r="16" fill="#22c55e"/>
+  <path d="M137 48l5 5 10-10" stroke="#052e16" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>
